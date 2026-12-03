@@ -18,6 +18,8 @@ public final class Main extends Activity {
     private ScheduledExecutorService io; private SharedPreferences ein; private volatile Fs fs;
     private TextView kopf, titel, text, zahl; private Button aus, spiel, stumm; private View wurzel; private GridLayout quellen; private SeekBar laut;
     private final Map<String, Button> knoepfe = new HashMap<>();
+    private LinearLayout irListe; private final List<Button> irKnoepfe = new ArrayList<>(); private volatile long stoebertBis;
+    private Dialog stoeber; private TextView stoeberTitel; private ArrayAdapter<String> stoeberAdapter; private final List<String[]> eintraege = new ArrayList<>(); private final ArrayDeque<String> pfad = new ArrayDeque<>();
     private int an, status, vol, still; private boolean zieht, dunkel, schluckt, vorn; private long wachBis;
     private final Naehe naehe = new Naehe();
     private final SensorEventListener nah = new SensorEventListener() {
@@ -36,9 +38,13 @@ public final class Main extends Activity {
         aus = knopf("Ein", 20, v -> { boolean neu = an != 1; tu(f -> f.set(P + "sys.power", neu ? 1 : 0)); }); oben.addView(aus);
         l.addView(oben);
         LinearLayout info = senkrecht(); info.setGravity(Gravity.CENTER_VERTICAL);
-        titel = tv(34, Color.WHITE); titel.setMaxLines(2); text = tv(20, Color.LTGRAY); text.setMaxLines(4);
+        titel = tv(30, Color.WHITE); titel.setMaxLines(2); text = tv(18, Color.LTGRAY); text.setMaxLines(2);
         info.addView(titel); info.addView(text); info.setOnLongClickListener(v -> { fragen(); return true; });
-        l.addView(info, new LinearLayout.LayoutParams(-1, 0, 1));
+        l.addView(info);
+        LinearLayout irKopf = new LinearLayout(this); irKopf.setGravity(Gravity.CENTER_VERTICAL); irKopf.setPadding(0, 16, 0, 0);
+        TextView irT = tv(22, 0xFFFFA726); irT.setText("Internetradio"); irKopf.addView(irT, gleich()); irKopf.addView(knopf("Sender suchen", 18, v -> stoebern()));
+        l.addView(irKopf);
+        irListe = senkrecht(); ScrollView irRolle = new ScrollView(this); irRolle.addView(irListe); l.addView(irRolle, new LinearLayout.LayoutParams(-1, 0, 1));
         quellen = new GridLayout(this); quellen.setColumnCount(getResources().getDisplayMetrics().widthPixels >= 700 ? 4 : 3); l.addView(quellen);
         LinearLayout st = new LinearLayout(this);
         st.addView(knopf("|◀", 26, v -> tu(f -> f.set(P + "play.control", 4))), gleich());
@@ -60,7 +66,7 @@ public final class Main extends Activity {
         zahl = tv(22, Color.WHITE); zahl.setMinEms(2); zahl.setGravity(Gravity.CENTER); lr.addView(zahl);
         l.addView(lr);
         TextView gruss = tv(12, Color.GRAY); gruss.setText("Weihnachtsedition für Andrea und Andi 2026"); gruss.setGravity(Gravity.END); l.addView(gruss);
-        wurzel = l; setContentView(l); wach();
+        wurzel = l; setContentView(l); wach(); irZeigen();
         verbinden();
         if (fs == null) fragen();
     }
@@ -90,6 +96,7 @@ public final class Main extends Activity {
     }
     private void meld(Exception e) {
         String m = String.valueOf(e.getMessage());
+        if (stoeber != null) stoeberTitel.setText("Hat nicht geklappt. Zurück oder Schließen.");
         Toast.makeText(this, m.equals("FS_NODE_BLOCKED") || m.equals("FS_FAIL") ? "Geht in dieser Quelle gerade nicht" : "Fehler: " + m, Toast.LENGTH_LONG).show();
     }
     /** Im Arbeitsthread: Zustand holen und anzeigen. */
@@ -102,6 +109,13 @@ public final class Main extends Activity {
                 h.post(() -> { if (f == fs) quellen(m); });
             }
             int a = f.zahl(P + "sys.power"), mo = f.zahl(P + "sys.mode"), v = f.zahl(P + "sys.audio.volume"), mu = "1".equals(f.still(P + "sys.audio.mute")) ? 1 : 0;
+            String irk = Fs.ir(f.modi); long jetzt = SystemClock.elapsedRealtime();
+            if (a == 1 && String.valueOf(mo).equals(irk) && jetzt > stoebertBis && (f.zuletzt != mo || jetzt - f.irZeit > 300000)) {
+                f.irZeit = jetzt; // Senderspeicher gibt es nur in der laufenden Quelle: beim Internetradio merken, damit sie immer am Startbildschirm stehen
+                try { f.set(P + "nav.state", 1); String g = Fs.merke(f.liste(P + "nav.presets")); h.post(() -> { if (f == fs && !g.equals(ein.getString("ir", ""))) { ein.edit().putString("ir", g).apply(); irZeigen(); } }); }
+                catch (IOException x) { f.irZeit = jetzt - 290000; } // Menue noch nicht bereit: in 10 s nochmal
+            }
+            f.zuletzt = mo;
             String s = a == 1 ? f.still(P + "play.status") : "", n = a == 1 ? f.still(P + "play.info.name") : "", t = a == 1 ? f.still(P + "play.info.text") : "";
             h.post(() -> { if (f == fs) zeigen(f, a, mo, v, mu, s.equals("2") ? 2 : 0, n, t); });
         } catch (IOException | RuntimeException e) {
@@ -130,6 +144,8 @@ public final class Main extends Activity {
         text.setText(a == 1 ? t : "");
         for (Map.Entry<String, Button> e : knoepfe.entrySet()) e.getValue().setTextColor(a == 1 && e.getKey().equals(String.valueOf(mo)) ? 0xFFFFA726 : Color.WHITE);
         spiel.setText(s == 2 ? "II" : "▶");
+        boolean irLaeuft = a == 1 && String.valueOf(mo).equals(Fs.ir(f.modi));
+        for (Button b : irKnoepfe) b.setTextColor(irLaeuft && n.trim().equalsIgnoreCase(String.valueOf(b.getTag())) ? 0xFFFFA726 : Color.WHITE);
         laut.setMax(Math.max(1, f.schritte - 1));
         if (!zieht) { vol = v; laut.setProgress(v); zahl.setText(String.valueOf(v)); }
     }
@@ -148,6 +164,82 @@ public final class Main extends Activity {
                     .setNegativeButton("Abbrechen", null).show();
             });
         });
+    }
+    /** Die gemerkten Internetradio-Sender als Knoepfe. Ein Tipp schaltet ein, auf Internetradio und auf den Sender. */
+    private void irZeigen() {
+        irListe.removeAllViews(); irKnoepfe.clear();
+        List<String[]> l = Fs.sender(ein.getString("ir", ""));
+        if (l.isEmpty()) { TextView t = tv(18, Color.GRAY); t.setText("Noch keine gespeicherten Sender bekannt. Einmal am Block Internetradio wählen, dann erscheinen sie hier. Neue Sender: „Sender suchen“."); irListe.addView(t); return; }
+        for (String[] s : l) {
+            Button b = knopf(s[1], 20, v -> tu(f -> { f.zuIr(); f.set(P + "nav.action.selectPreset", s[0]); }));
+            b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL); b.setSingleLine(); b.setEllipsize(android.text.TextUtils.TruncateAt.END); b.setTag(s[1]);
+            irListe.addView(b, new LinearLayout.LayoutParams(-1, -2)); irKnoepfe.add(b);
+        }
+    }
+    /** Menue des Internetradios im Vollbild: Ordner oeffnen, Sender abspielen, nach Namen suchen. */
+    private void stoebern() {
+        if (fs == null) { fragen(); return; }
+        Dialog d = new Dialog(this, android.R.style.Theme_Material_NoActionBar_Fullscreen); stoeber = d;
+        LinearLayout l = senkrecht(); l.setPadding(24, 16, 24, 16); l.setBackgroundColor(Color.BLACK);
+        LinearLayout k = new LinearLayout(this); k.setGravity(Gravity.CENTER_VERTICAL);
+        k.addView(knopf("◀ Zurück", 20, v -> hoch()));
+        stoeberTitel = tv(20, Color.WHITE); stoeberTitel.setPadding(24, 0, 24, 0); stoeberTitel.setMaxLines(2); k.addView(stoeberTitel, gleich());
+        k.addView(knopf("Schließen", 20, v -> d.dismiss()));
+        l.addView(k);
+        stoeberAdapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1) {
+            @Override public View getView(int i, View c, ViewGroup g) { TextView t = (TextView) super.getView(i, c, g); t.setTextSize(22); t.setTextColor(Color.WHITE); t.setPadding(16, 22, 16, 22); return t; }
+        };
+        ListView lv = new ListView(this); lv.setAdapter(stoeberAdapter); lv.setOnItemClickListener((a, v, i, id) -> waehle(i));
+        l.addView(lv, new LinearLayout.LayoutParams(-1, 0, 1));
+        d.setContentView(l); d.setOnDismissListener(x -> { if (stoeber == d) { stoeber = null; stoebertBis = 0; } });
+        pfad.clear(); eintraege.clear(); stoeberTitel.setText("Lädt …"); d.show();
+        d.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        stoebertBis = SystemClock.elapsedRealtime() + 120000;
+        tu(f -> { f.zuIr(); f.set(P + "nav.state", 0); f.set(P + "nav.state", 1); f.bereit(); laden(f, "Internetradio", false); }); // aus und an: Menue beginnt oben
+    }
+    /** Im Arbeitsthread: aktuelle Menueebene holen und anzeigen. */
+    private void laden(Fs f, String neu, boolean hoch) throws IOException {
+        stoebertBis = SystemClock.elapsedRealtime() + 120000;
+        Map<String, Map<String, String>> m = f.liste(P + "nav.list", 300);
+        List<String[]> l = new ArrayList<>();
+        for (Map.Entry<String, Map<String, String>> e : m.entrySet()) l.add(new String[]{e.getKey(), String.valueOf(e.getValue().get("name")).trim(), String.valueOf(e.getValue().get("type"))});
+        boolean mehr = m.size() >= 300;
+        h.post(() -> {
+            if (stoeber == null || f != fs) return;
+            if (neu != null) pfad.addLast(neu);
+            if (hoch && pfad.size() > 1) pfad.removeLast();
+            eintraege.clear(); eintraege.addAll(l); stoeberAdapter.clear();
+            for (String[] e : l) stoeberAdapter.add(e[2].equals("0") ? e[1] + "  ›" : e[2].equals("2") ? "Suchen: " + e[1] : e[2].equals("5") ? e[1] : "▶  " + e[1]);
+            if (mehr) stoeberAdapter.add("… weitere nicht angezeigt, bitte die Suche nutzen");
+            if (l.isEmpty()) stoeberAdapter.add("(leer)");
+            stoeberTitel.setText(String.join(" › ", pfad));
+        });
+    }
+    private void waehle(int i) {
+        if (i >= eintraege.size()) return;
+        String[] e = eintraege.get(i); stoebertBis = SystemClock.elapsedRealtime() + 120000;
+        if (e[2].equals("0")) { stoeberTitel.setText("Lädt …"); tu(f -> { f.set(P + "nav.action.navigate", e[0]); f.bereit(); laden(f, e[1], false); }); }
+        else if (e[2].equals("2")) suchFrage(e);
+        else if (e[2].equals("5")) Toast.makeText(this, e[1], Toast.LENGTH_LONG).show();
+        else { tu(f -> f.set(P + "nav.action.selectItem", e[0])); if (stoeber != null) stoeber.dismiss(); }
+    }
+    private void suchFrage(String[] e) {
+        EditText t = new EditText(this); t.setSingleLine(); t.setHint("Sendername, z. B. Ö3");
+        new AlertDialog.Builder(this).setTitle(e[1]).setView(t).setNegativeButton("Abbrechen", null).setPositiveButton("Suchen", (d, w) -> {
+            String q = t.getText().toString().trim(); if (q.isEmpty() || stoeber == null) return;
+            stoeberTitel.setText("Sucht …"); stoebertBis = SystemClock.elapsedRealtime() + 120000;
+            tu(f -> {
+                boolean rein = true;
+                try { f.set(P + "nav.action.navigate", e[0]); f.bereit(); } catch (IOException x) { rein = false; } // manche Geraete suchen ohne Hineingehen
+                f.set(P + "nav.searchTerm", q); f.bereit(); laden(f, rein ? "Suche „" + q + "“" : null, false);
+            });
+        }).show();
+    }
+    /** Eine Ebene hoch; ganz oben schliesst es. */
+    private void hoch() {
+        if (pfad.size() <= 1) { if (stoeber != null) stoeber.dismiss(); return; }
+        stoeberTitel.setText("Lädt …");
+        tu(f -> { f.set(P + "nav.action.navigate", "0xffffffff"); f.bereit(); laden(f, null, true); });
     }
     private void verbinden() {
         String ip = ein.getString("ip", ""); fs = ip.isEmpty() ? null : new Fs(ip, ein.getString("pin", "1234"));
@@ -169,9 +261,10 @@ public final class Main extends Activity {
         offen = new AlertDialog.Builder(this).setTitle("Block Panel " + version).setView(r).setNegativeButton("Abbrechen", null)
             .setPositiveButton("Speichern", (d, i) -> {
                 String p = pin.getText().toString().trim();
-                ein.edit().putString("ip", Suche.sauber(ip.getText().toString())).putString("pin", p.isEmpty() ? "1234" : p)
+                String neu = Suche.sauber(ip.getText().toString()); boolean anders = !neu.equals(ein.getString("ip", ""));
+                ein.edit().putString("ip", neu).putString("pin", p.isEmpty() ? "1234" : p).putString("ir", anders ? "" : ein.getString("ir", "")) // anderes Geraet: andere Sender
                     .putBoolean("wach", w.isChecked()).putBoolean("auto", au.isChecked()).putBoolean("nacht", na.isChecked()).putBoolean("naehe", ne.isChecked()).putInt("von", zt[0]).putInt("bis", zt[1]).apply();
-                verbinden(); wach(); naeherung(); nacht();
+                verbinden(); wach(); naeherung(); nacht(); irZeigen();
             }).show();
     }
     private CheckBox haken(LinearLayout l, String s, String k) { CheckBox c = new CheckBox(this); c.setText(s); c.setChecked(ein.getBoolean(k, false)); l.addView(c); return c; }
@@ -194,7 +287,7 @@ public final class Main extends Activity {
     private void nacht() {
         Calendar k = Calendar.getInstance();
         boolean d = ein.getBoolean("nacht", false) && Nacht.dunkel(k.get(Calendar.HOUR_OF_DAY) * 60 + k.get(Calendar.MINUTE), ein.getInt("von", 1320), ein.getInt("bis", 360))
-            && SystemClock.elapsedRealtime() >= wachBis && !(offen != null && offen.isShowing());
+            && SystemClock.elapsedRealtime() >= wachBis && !(offen != null && offen.isShowing()) && stoeber == null;
         int[] x = d ? Nacht.versatz(System.currentTimeMillis()) : new int[]{0, 0}; wurzel.setTranslationX(x[0]); wurzel.setTranslationY(x[1]);
         if (d == dunkel) return;
         dunkel = d; wurzel.setAlpha(d ? 0.35f : 1f);

@@ -2,10 +2,12 @@
 
 Kleine Android-App für Wandpanels (gebaut für das SONOFF NSPanel Pro 120): Fernbedienung für den Block MHF-900 und andere Geräte, die mit der UNDOK-App laufen (Frontier Silicon). Direkt über das lokale Netz, ohne Cloud und ohne Home Assistant.
 
-**Stand 0.1:** Nachts dunkel, Autostart, Stumm. Nur gegen ein nachgebautes Gerät getestet (`test/testen.sh`), noch nicht am echten Block.
+**Stand 0.2:** Internetradio als Startbildschirm, Sender suchen. Nur gegen ein nachgebautes Gerät getestet (`test/testen.sh`), noch nicht am echten Block.
 
 ## Kann
-Ein/Aus, Stumm, Quelle wählen (Internetradio, DAB+, UKW, CD, Bluetooth, AUX …, so wie das Gerät sie meldet), Lautstärke, Zurück / Play-Pause / Weiter, gespeicherte Sender aufrufen, Sender und Titel anzeigen.
+- **Startbildschirm Internetradio:** die am Block gespeicherten Internetradio-Sender als Liste. Ein Tipp schaltet ein, auf Internetradio und auf den Sender. Die Liste merkt sich die App, sobald der Block einmal auf Internetradio läuft.
+- **Sender suchen:** das Internetradio-Menü des Block im Vollbild (Länder, Genres, Beliebte …) und Suche nach Namen.
+- Ein/Aus, Stumm, Quelle wählen (Internetradio, DAB+, UKW, CD, Bluetooth, AUX …, so wie das Gerät sie meldet), Lautstärke, Zurück / Play-Pause / Weiter, gespeicherte Sender aufrufen, Sender und Titel anzeigen.
 
 ## Einrichten
 App starten, IP des Block eintragen oder „Gerät suchen“ (im selben Netz, /24). PIN ab Werk 1234 (am Gerät: Menü › Systemeinstellungen › Interneteinstellungen › NetRemote-PIN). Später: lange auf den Sendernamen drücken.
@@ -22,6 +24,6 @@ Inoffiziell, keine Verbindung zu Block, Frontier Silicon oder SONOFF.
 `./bauen.sh` (JDK und Android-SDK in `~/android-build`, ohne Gradle), Test: `test/testen.sh`.
 
 ## Installieren über F-Droid
-Dieselbe Paketquelle wie für Gen24 Panel: `https://codo70.github.io/gen24-panel/fdroid/repo`
+Eigene Paketquelle „Block Panel“ hinzufügen: `https://codo70.github.io/block-panel/fdroid/repo`
 
-Fingerabdruck (SHA-256): `09DEB6AE13131D3EF08F3269A7891C4E256DD949978E4D350A75E081B2CE0080`
+Fingerabdruck (SHA-256): `8554369CC90FA87665FF3AA9787114465623903443EB17C0FFBA86915ED6656B`
