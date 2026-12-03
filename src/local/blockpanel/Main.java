@@ -65,7 +65,10 @@ public final class Main extends Activity {
         stumm = knopf("Stumm", 18, v -> { int neu = still == 1 ? 0 : 1; still = neu; stumm.setTextColor(neu == 1 ? 0xFFFFA726 : Color.WHITE); tu(f -> f.set(P + "sys.audio.mute", neu)); }); lr.addView(stumm);
         zahl = tv(22, Color.WHITE); zahl.setMinEms(2); zahl.setGravity(Gravity.CENTER); lr.addView(zahl);
         l.addView(lr);
-        TextView gruss = tv(12, Color.GRAY); gruss.setText("Weihnachtsedition für Andrea und Andi 2026"); gruss.setGravity(Gravity.END); l.addView(gruss);
+        LinearLayout fuss = new LinearLayout(this);
+        TextView ver = tv(12, Color.GRAY); ver.setText("Version " + version); fuss.addView(ver, gleich());
+        TextView gruss = tv(12, Color.GRAY); gruss.setText("Weihnachtsedition für Andrea und Andi 2026"); gruss.setGravity(Gravity.END); fuss.addView(gruss, gleich());
+        l.addView(fuss);
         wurzel = l; setContentView(l); wach(); irZeigen();
         verbinden();
         if (fs == null) fragen();

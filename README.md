@@ -2,7 +2,7 @@
 
 Kleine Android-App für Wandpanels (gebaut für das SONOFF NSPanel Pro 120): Fernbedienung für den Block MHF-900 und andere Geräte, die mit der UNDOK-App laufen (Frontier Silicon). Direkt über das lokale Netz, ohne Cloud und ohne Home Assistant.
 
-**Stand 0.2:** Internetradio als Startbildschirm, Sender suchen. Nur gegen ein nachgebautes Gerät getestet (`test/testen.sh`), noch nicht am echten Block.
+**Stand 0.3:** Internetradio als Startbildschirm, Sender suchen. Nur gegen ein nachgebautes Gerät getestet (`test/testen.sh`), noch nicht am echten Block.
 
 ## Kann
 - **Startbildschirm Internetradio:** die am Block gespeicherten Internetradio-Sender als Liste. Ein Tipp schaltet ein, auf Internetradio und auf den Sender. Die Liste merkt sich die App, sobald der Block einmal auf Internetradio läuft.
